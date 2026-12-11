@@ -223,43 +223,40 @@ class BagOpenerBlockEntity(
         if (extracted.isEmpty) return
 
         for (loot in loots) {
-            if (!putIntoOutputSlots(loot)) {
-                // If the output is full, drop the remaining items on the ground instead of voiding them.
+            val remainder = putIntoOutputSlots(loot)
+            if (!remainder.isEmpty) {
+                // Drop only what did not fit; the accepted part is already in the machine.
                 Containers.dropItemStack(
                     level,
                     worldPosition.x + 0.5,
                     worldPosition.y + 0.5,
                     worldPosition.z + 0.5,
-                    loot
+                    remainder
                 )
             }
         }
     }
 
-    private fun putIntoOutputSlots(stack: ItemStack): Boolean {
-        val remainingStack = stack.copy()
+    private fun putIntoOutputSlots(stack: ItemStack): ItemStack {
+        val remaining = stack.copy()
+        // Fill matching stacks first to preserve empty slots for other kinds of loot.
         for (i in 0 ..< outputItemHandler.slots) {
-            val currentStack = outputItemHandler.getStackInSlot(i)
-            if (currentStack.isEmpty) {
-                outputItemHandler.setStackInSlot(i, remainingStack.copy())
-                remainingStack.count = 0
-                break
-            }
-            if (ItemStack.isSameItemSameTags(remainingStack, currentStack)) {
-                val maxCapacity = currentStack.maxStackSize
-                val amountToPutInto = maxCapacity - currentStack.count
-                val remainingAfterPut = remainingStack.count - amountToPutInto
-                if (remainingAfterPut < 0) {
-                    outputItemHandler.setStackInSlot(i, currentStack.copy().also { it.count += remainingStack.count })
-                    remainingStack.count = 0
-                } else {
-                    outputItemHandler.setStackInSlot(i, currentStack.copy().also { it.count = maxCapacity })
-                    remainingStack.count = remainingAfterPut
-                }
-            }
-            if (remainingStack.isEmpty) break
+            if (remaining.isEmpty) return ItemStack.EMPTY
+            val current = outputItemHandler.getStackInSlot(i)
+            if (current.isEmpty || !ItemStack.isSameItemSameTags(remaining, current)) continue
+            val limit = minOf(current.maxStackSize, outputItemHandler.getSlotLimit(i))
+            val amount = minOf(remaining.count, limit - current.count)
+            if (amount <= 0) continue
+            outputItemHandler.setStackInSlot(i, current.copy().also { it.grow(amount) })
+            remaining.shrink(amount)
         }
-        return remainingStack.isEmpty
+        for (i in 0 ..< outputItemHandler.slots) {
+            if (remaining.isEmpty) return ItemStack.EMPTY
+            if (!outputItemHandler.getStackInSlot(i).isEmpty) continue
+            val limit = minOf(remaining.maxStackSize, outputItemHandler.getSlotLimit(i))
+            outputItemHandler.setStackInSlot(i, remaining.split(limit))
+        }
+        return remaining
     }
 
     private fun resetProgress() {

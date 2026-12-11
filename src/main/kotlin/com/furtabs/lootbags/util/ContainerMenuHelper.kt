@@ -5,76 +5,60 @@ import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
-import com.furtabs.lootbags.LootBags
 
-// CREDIT GOES TO: diesieben07 | https://github.com/diesieben07/SevenCommons
-// must assign a slot number to each of the slots used by the GUI.
-// For this container, we can see both the tile inventory's slots as well as the player inventory slots and the hotbar.
-// Each time we add a Slot to the container, it automatically increases the slotIndex, which means
-//  0 - 8 = hotbar slots (which will map to the InventoryPlayer slot numbers 0 - 8)
-//  9 - 35 = player inventory slots (which map to the InventoryPlayer slot numbers 9 - 35)
-//  36 - 44 = TileInventory slots, which map to our TileEntity slot numbers 0 - 8)
-private const val HOTBAR_SLOT_COUNT = 9
-private const val PLAYER_INVENTORY_ROW_COUNT = 3
-private const val PLAYER_INVENTORY_COLUMN_COUNT = 9
-private const val PLAYER_INVENTORY_SLOT_COUNT = PLAYER_INVENTORY_ROW_COUNT * PLAYER_INVENTORY_COLUMN_COUNT
-private const val VANILLA_SLOT_COUNT = HOTBAR_SLOT_COUNT + PLAYER_INVENTORY_SLOT_COUNT
-private const val VANILLA_FIRST_SLOT_INDEX = 0
-private const val BE_INVENTORY_FIRST_SLOT_INDEX = VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT
-
-/**
- * NOTE: This function **assumes** that the beginning indices of slots are supposed to be **vanilla** slots!
- * Ensure your slots' indices' order before calling this function.
- *
- * The move works on a *copy* of the source stack, so virtual output slots (which only mirror a
- * counter) are not modified behind the handler's back. Once the target slots have accepted part of
- * the stack, the same amount is removed from the source slot through [Slot.remove], which is the
- * path that runs the handler's bookkeeping (counter deduction for virtual slots).
- * Removing the whole source stack with [Slot.set] instead used to duplicate items whenever only a
- * fraction of the stack could be moved.
- */
+/** Menus register player slots first, then inputs, then outputs. End indices are exclusive. */
 fun quickMoveStack(
     menu: AbstractContainerMenu,
     player: Player,
     index: Int,
-    beInventorySlotCount: Int,
-    moveItemStackTo: (ItemStack, Int, Int, Boolean) -> Boolean
+    playerSlotsEnd: Int,
+    inputSlotsEnd: Int
 ): ItemStack {
-    val sourceSlot = menu.slots.getOrNull(index) ?: return ItemStack.EMPTY
-    if (!sourceSlot.hasItem()) {
-        return ItemStack.EMPTY
-    }
+    val source = menu.slots.getOrNull(index) ?: return ItemStack.EMPTY
+    val destination = if (index < playerSlotsEnd) playerSlotsEnd until inputSlotsEnd else 0 until playerSlotsEnd
+    return moveFromSlot(menu, player, source, destination)
+}
 
-    val originalStack = sourceSlot.item.copy()
-    val movingStack = originalStack.copy()
+/** Returns an empty stack if no items fit, so vanilla stops repeating the quick move. */
+fun moveFromSlot(menu: AbstractContainerMenu, player: Player, source: Slot, destination: IntRange): ItemStack {
+    if (!source.hasItem() || !source.mayPickup(player) || destination.isEmpty() ||
+        destination.first < 0 || destination.last >= menu.slots.size
+    ) return ItemStack.EMPTY
 
-    val moved = when {
-        // A vanilla (player inventory / hotbar) slot: move into the block entity inventory.
-        index < VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT ->
-            moveItemStackTo(movingStack, BE_INVENTORY_FIRST_SLOT_INDEX,
-                BE_INVENTORY_FIRST_SLOT_INDEX + beInventorySlotCount, false)
-        // A block entity slot: move back into the player inventory.
-        index < BE_INVENTORY_FIRST_SLOT_INDEX + beInventorySlotCount ->
-            moveItemStackTo(movingStack, VANILLA_FIRST_SLOT_INDEX,
-                VANILLA_FIRST_SLOT_INDEX + VANILLA_SLOT_COUNT, false)
-        else -> {
-            LootBags.LOGGER.warn("Invalid slot index: {}", index)
-            return ItemStack.EMPTY
+    val original = source.item.copy()
+    // Forge's handler extracts at most one legal stack per call, even for oversized legacy stacks.
+    val toMove = minOf(original.count, original.maxStackSize)
+    val remaining = original.copy().also { it.count = toMove }
+    if (remaining.isStackable) {
+        for (index in destination) {
+            if (remaining.isEmpty) break
+            val slot = menu.slots[index]
+            val existing = slot.item
+            if (existing.isEmpty || !ItemStack.isSameItemSameTags(existing, remaining) || !slot.mayPlace(remaining)) continue
+            val limit = minOf(slot.maxStackSize, remaining.maxStackSize)
+            val amount = minOf(remaining.count, limit - existing.count)
+            if (amount <= 0) continue
+            // Write through the slot so item handlers save the new count instead of silently
+            // mutating their live stack without a contents-changed callback.
+            slot.setByPlayer(existing.copy().also { it.grow(amount) })
+            remaining.shrink(amount)
         }
     }
-
-    if (!moved) {
-        return ItemStack.EMPTY
+    for (index in destination) {
+        if (remaining.isEmpty) break
+        val slot = menu.slots[index]
+        if (slot.hasItem() || !slot.mayPlace(remaining)) continue
+        val amount = minOf(remaining.count, slot.maxStackSize, remaining.maxStackSize)
+        if (amount <= 0) continue
+        slot.setByPlayer(remaining.split(amount))
     }
+    val moved = toMove - remaining.count
+    if (moved <= 0) return ItemStack.EMPTY
 
-    val movedCount = originalStack.count - movingStack.count
-    if (movedCount > 0) {
-        // Always remove through the slot: this is the only path that also updates virtual counters.
-        sourceSlot.remove(movedCount)
-        sourceSlot.setChanged()
-    }
-
-    return originalStack
+    // Remove through the slot so virtual output counters and saved bag loot are updated.
+    source.remove(moved)
+    source.setChanged()
+    return original
 }
 
 fun addPlayerInventorySlots(inv: Inventory, left: Int, top: Int, addSlot: (Slot) -> Slot) {

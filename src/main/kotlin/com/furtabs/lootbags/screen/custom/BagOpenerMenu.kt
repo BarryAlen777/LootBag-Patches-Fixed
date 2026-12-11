@@ -17,9 +17,6 @@ import com.furtabs.lootbags.util.addPlayerHotbarSlots
 import com.furtabs.lootbags.util.addPlayerInventorySlots
 import com.furtabs.lootbags.util.quickMoveStack
 
-// THIS YOU HAVE TO DEFINE!
-private const val BE_INVENTORY_SLOT_COUNT = BagOpenerBlockEntity.SLOTS_COUNT
-
 class BagOpenerMenu(
     containerId: Int,
     inv: Inventory,
@@ -35,18 +32,23 @@ class BagOpenerMenu(
     ) : this(containerId, inv, level, level.getBlockEntity(extraData.readBlockPos()) as BagOpenerBlockEntity,
         SimpleContainerData(BagOpenerBlockEntity.ContainerDataType.entries.size))
 
+    private val playerSlotsEnd: Int
+    private val inputSlotsEnd: Int
+
     init {
         addPlayerInventorySlots(inv)
         addPlayerHotbarSlots(inv)
+        playerSlotsEnd = slots.size
 
         addBlockEntityInputSlots()
+        inputSlotsEnd = slots.size
         addBlockEntityOutputSlots()
 
         addDataSlots(data)
     }
 
     override fun quickMoveStack(player: Player, index: Int): ItemStack =
-        quickMoveStack(this, player, index, BE_INVENTORY_SLOT_COUNT, ::moveItemStackTo).also {
+        quickMoveStack(this, player, index, playerSlotsEnd, inputSlotsEnd).also {
             broadcastChanges()
         }
 

@@ -5,6 +5,8 @@ import com.furtabs.lootbags.item.custom.LootBagItem
 import com.furtabs.lootbags.screen.custom.BagStorageMenu
 import com.furtabs.lootbags.util.InputOnlyItemHandler
 import com.furtabs.lootbags.util.LootBagType
+import com.furtabs.lootbags.util.MENU_COUNT_HALF_BITS
+import com.furtabs.lootbags.util.MENU_COUNT_HALF_MASK
 import com.furtabs.lootbags.util.OutputOnlyItemHandler
 import com.furtabs.lootbags.util.VirtualOutputHandler
 import com.furtabs.lootbags.util.isOpenedBag
@@ -38,8 +40,9 @@ class BagStorageBlockEntity(
 ) : BlockEntity(ModBlockEntities.BAG_STORAGE.get(), pos, blockState), MenuProvider {
 
     enum class ContainerDataType {
-        STORED_BAG_AMOUNT,
-        TARGET_BAG_TYPE
+        STORED_BAG_AMOUNT_LOW,
+        TARGET_BAG_TYPE,
+        STORED_BAG_AMOUNT_HIGH
     }
 
     /**
@@ -149,20 +152,19 @@ class BagStorageBlockEntity(
 
     private val data = object : ContainerData {
         override fun get(index: Int): Int = when (index) {
-            ContainerDataType.STORED_BAG_AMOUNT.ordinal -> storedBagAmount
+            ContainerDataType.STORED_BAG_AMOUNT_LOW.ordinal -> storedBagAmount and MENU_COUNT_HALF_MASK
+            ContainerDataType.STORED_BAG_AMOUNT_HIGH.ordinal -> storedBagAmount ushr MENU_COUNT_HALF_BITS
             ContainerDataType.TARGET_BAG_TYPE.ordinal -> targetBagType.ordinal
             else -> 0
         }
 
         override fun set(index: Int, value: Int) {
-            when (index) {
-                ContainerDataType.STORED_BAG_AMOUNT.ordinal ->
-                    storedBagAmount = value.coerceAtLeast(0)
-                ContainerDataType.TARGET_BAG_TYPE.ordinal ->
-                    if (value in LootBagType.entries.indices) {
-                        targetBagType = LootBagType.entries[value]
-                    }
-            }
+            if (index != ContainerDataType.TARGET_BAG_TYPE.ordinal) return
+            val type = LootBagType.entries.getOrNull(value) ?: return
+            if (type == targetBagType || type.creativeOnly) return
+            targetBagType = type
+            (itemHandler as BagStorageItemHandler).refreshOutputSlot()
+            setChangedAndUpdateBlock()
         }
 
         override fun getCount(): Int = ContainerDataType.entries.size

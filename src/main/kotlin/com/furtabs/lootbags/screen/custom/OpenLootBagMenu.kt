@@ -12,6 +12,7 @@ import net.minecraft.world.InteractionHand
 import net.minecraft.world.entity.player.Inventory
 import net.minecraft.world.entity.player.Player
 import net.minecraft.world.inventory.AbstractContainerMenu
+import net.minecraft.world.inventory.ClickType
 import net.minecraft.world.inventory.MenuType
 import net.minecraft.world.inventory.Slot
 import net.minecraft.world.item.ItemStack
@@ -21,6 +22,8 @@ import net.minecraftforge.items.SlotItemHandler
 class OpenLootBagMenu : AbstractContainerMenu {
     val lootHandler: ItemStackHandler
     private val usedHand: InteractionHand
+    private var playerSlotsEnd = 0
+    private var lockedPlayerSlot = 0
 
     /**
      * The exact bag stack that was opened. Captured on purpose: if the player drags the bag to
@@ -61,7 +64,7 @@ class OpenLootBagMenu : AbstractContainerMenu {
         // Only the slot holding the bag being opened is locked. Locking every already-opened bag
         // (the previous behaviour) made the rest of the inventory unusable, and locking by object
         // identity broke whenever the synced stack object was replaced.
-        val lockedPlayerSlot = when (usedHand) {
+        lockedPlayerSlot = when (usedHand) {
             InteractionHand.MAIN_HAND -> inv.selected
             InteractionHand.OFF_HAND -> Inventory.SLOT_OFFHAND
         }
@@ -81,6 +84,7 @@ class OpenLootBagMenu : AbstractContainerMenu {
         for (col in 0 until 9) {
             addSlot(lockedSlot(inv, col, PLAYER_HOTBAR_X + col * 18, PLAYER_HOTBAR_Y, lockedPlayerSlot))
         }
+        playerSlotsEnd = slots.size
         for (i in 0 until MAX_LOOT_BAG_ITEM_STACKS) {
             addSlot(
                 object : SlotItemHandler(lootHandler, i, LOOT_START_X + i * 18, LOOT_Y) {
@@ -102,15 +106,25 @@ class OpenLootBagMenu : AbstractContainerMenu {
 
         override fun mayPickup(player: Player): Boolean = !isLocked()
 
-        // The drop-key path (safeTake) never asks mayPickup, it only calls remove().
+        override fun mayPlace(stack: ItemStack): Boolean = !isLocked()
+
         override fun remove(amount: Int): ItemStack =
             if (isLocked()) ItemStack.EMPTY else super.remove(amount)
+    }
+
+    override fun clicked(slotId: Int, button: Int, clickType: ClickType, player: Player) {
+        // The hotbar/offhand side of a swap is accessed directly, not through its locked Slot.
+        if (clickType == ClickType.SWAP && button == lockedPlayerSlot) {
+            val handStack = player.inventory.getItem(lockedPlayerSlot)
+            if (handStack.item is LootBagItem && isOpenedBag(handStack)) return
+        }
+        super.clicked(slotId, button, clickType, player)
     }
 
     override fun stillValid(player: Player): Boolean = !player.isRemoved
 
     override fun quickMoveStack(player: Player, index: Int): ItemStack =
-        quickMoveStack(this, player, index, MAX_LOOT_BAG_ITEM_STACKS, ::moveItemStackTo).also { broadcastChanges() }
+        quickMoveStack(this, player, index, playerSlotsEnd, playerSlotsEnd).also { broadcastChanges() }
 
     override fun removed(player: Player) {
         super.removed(player)

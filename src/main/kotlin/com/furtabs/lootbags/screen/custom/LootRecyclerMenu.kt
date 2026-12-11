@@ -12,6 +12,7 @@ import com.furtabs.lootbags.block.entity.custom.LootRecyclerBlockEntity
 import com.furtabs.lootbags.block.entity.custom.LootRecyclerBlockEntity.ContainerDataType
 import com.furtabs.lootbags.screen.ModMenuTypes
 import com.furtabs.lootbags.util.LootBagType
+import com.furtabs.lootbags.util.readMenuCount
 
 class LootRecyclerMenu(
     containerId: Int,
@@ -41,7 +42,8 @@ class LootRecyclerMenu(
         SimpleContainerData(LootRecyclerBlockEntity.ContainerDataType.entries.size))
 
     val storedBagAmount: Int
-        get() = data.get(LootRecyclerBlockEntity.ContainerDataType.STORED_BAG_AMOUNT.ordinal)
+        get() = data.readMenuCount(ContainerDataType.STORED_BAG_AMOUNT_LOW.ordinal,
+            ContainerDataType.STORED_BAG_AMOUNT_HIGH.ordinal)
 
     override val targetBagType: LootBagType = LootBagType.COMMON
 

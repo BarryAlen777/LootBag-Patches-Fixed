@@ -4,7 +4,7 @@ plugins {
     id 'org.jetbrains.kotlin.jvm' version '2.2.21'
 }
 
-version = '3.1.2.6-r10'
+version = '3.3.0-r13'
 group = 'com.furtabs.lootbags'
 base { archivesName = 'lootbags' }
 
@@ -32,6 +32,13 @@ dependencies {
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+processResources {
+    inputs.property 'modVersion', project.version
+    filesMatching('META-INF/mods.toml') {
+        expand(modVersion: project.version)
+    }
 }
 
 // 注意：这里曾经给 jar 清单写入 "MixinConfigs": "lootbags.mixins.json"，

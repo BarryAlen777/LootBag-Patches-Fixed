@@ -13,6 +13,7 @@ import com.furtabs.lootbags.network.ModNetworks
 import com.furtabs.lootbags.network.custom.ServerboundSelectLootBagTypePacket
 import com.furtabs.lootbags.screen.ModMenuTypes
 import com.furtabs.lootbags.util.LootBagType
+import com.furtabs.lootbags.util.readMenuCount
 
 class BagStorageMenu(
     containerId: Int,
@@ -42,7 +43,8 @@ class BagStorageMenu(
         SimpleContainerData(BagStorageBlockEntity.ContainerDataType.entries.size))
 
     val storedBagAmount: Int
-        get() = data.get(BagStorageBlockEntity.ContainerDataType.STORED_BAG_AMOUNT.ordinal)
+        get() = data.readMenuCount(BagStorageBlockEntity.ContainerDataType.STORED_BAG_AMOUNT_LOW.ordinal,
+            BagStorageBlockEntity.ContainerDataType.STORED_BAG_AMOUNT_HIGH.ordinal)
 
     override var targetBagType: LootBagType
         get() = LootBagType.entries[

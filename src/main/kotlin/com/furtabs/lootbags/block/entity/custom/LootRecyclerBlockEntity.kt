@@ -6,6 +6,8 @@ import com.furtabs.lootbags.screen.custom.LootRecyclerMenu
 import com.furtabs.lootbags.util.InputOnlyItemHandler
 import com.furtabs.lootbags.util.LootBagType
 import com.furtabs.lootbags.util.LootValueRegistry
+import com.furtabs.lootbags.util.MENU_COUNT_HALF_BITS
+import com.furtabs.lootbags.util.MENU_COUNT_HALF_MASK
 import com.furtabs.lootbags.util.OutputOnlyItemHandler
 import com.furtabs.lootbags.util.VirtualOutputHandler
 import com.furtabs.lootbags.util.setChangedAndUpdateBlock
@@ -35,7 +37,7 @@ import net.minecraftforge.items.ItemStackHandler
 class LootRecyclerBlockEntity(pos: BlockPos, blockState: BlockState) :
     BlockEntity(ModBlockEntities.LOOT_RECYCLER.get(), pos, blockState), MenuProvider {
 
-    enum class ContainerDataType { STORED_BAG_AMOUNT }
+    enum class ContainerDataType { STORED_BAG_AMOUNT_LOW, STORED_BAG_AMOUNT_HIGH }
 
     companion object {
         const val INPUT_SLOT = 0
@@ -110,14 +112,14 @@ class LootRecyclerBlockEntity(pos: BlockPos, blockState: BlockState) :
     private val lazyOutputCap = LazyOptional.of { OutputOnlyItemHandler(itemHandler, OUTPUT_SLOT) }
 
     private val data = object : ContainerData {
-        override fun get(index: Int): Int =
-            if (index == ContainerDataType.STORED_BAG_AMOUNT.ordinal) storedBagAmount else 0
-
-        override fun set(index: Int, value: Int) {
-            if (index == ContainerDataType.STORED_BAG_AMOUNT.ordinal) {
-                storedBagAmount = value.coerceAtLeast(0)
-            }
+        override fun get(index: Int): Int = when (index) {
+            ContainerDataType.STORED_BAG_AMOUNT_LOW.ordinal -> storedBagAmount and MENU_COUNT_HALF_MASK
+            ContainerDataType.STORED_BAG_AMOUNT_HIGH.ordinal -> storedBagAmount ushr MENU_COUNT_HALF_BITS
+            else -> 0
         }
+
+        // The server owns the counter; the client uses its own SimpleContainerData.
+        override fun set(index: Int, value: Int) = Unit
 
         override fun getCount(): Int = ContainerDataType.entries.size
     }

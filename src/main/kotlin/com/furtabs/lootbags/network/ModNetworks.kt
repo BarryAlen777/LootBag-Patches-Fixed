@@ -9,7 +9,7 @@ import net.minecraftforge.network.NetworkRegistry
 import net.minecraftforge.network.simple.SimpleChannel
 
 object ModNetworks {
-    private const val PROTOCOL_VERSION = "1"
+    private const val PROTOCOL_VERSION = "2"
 
     @JvmField
     val CHANNEL: SimpleChannel = NetworkRegistry.newSimpleChannel(
@@ -27,11 +27,9 @@ object ModNetworks {
             .consumerMainThread { msg, ctx ->
                 val player = ctx.get().sender ?: return@consumerMainThread
                 val menu = player.containerMenu
-                if (menu is BagStorageMenu) {
-                    // floorMod: a negative ordinal from a modified client used to index
-                    // LootBagType.entries[-1] and throw on the server thread.
-                    val idx = Math.floorMod(msg.lootBagTypeOrdinal, LootBagType.entries.size)
-                    menu.targetBagType = LootBagType.entries[idx]
+                val type = LootBagType.entries.getOrNull(msg.lootBagTypeOrdinal)
+                if (menu is BagStorageMenu && menu.stillValid(player) && type != null && !type.creativeOnly) {
+                    menu.targetBagType = type
                 }
                 ctx.get().setPacketHandled(true)
             }
