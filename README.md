@@ -1,5 +1,5 @@
 # LootBag Patches Fixed
-This is an unofficial fixed fork of **LootBag Patches** ([https://github.com/furtabs/lootbag-patches](https://github.com/furtabs/lootbag-patches)). It is not an official release from the original author and aims to fix crash issues in the original mod.
+This is an unofficial fixed fork of **LootBag Patches** [https://github.com/furtabs/lootbag-patches]. It is not an official release from the original author and aims to fix crash issues in the original mod.
 
 If you encounter bugs while using this fork, please report them in this repository. Do not open issues in the original repository.
 
