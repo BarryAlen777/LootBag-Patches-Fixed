@@ -11,7 +11,7 @@ If you encounter bugs while using this fork, please report them in this reposito
 
 中文版
 # LootBag Patches Fixed
-本模组是 **LootBag Patches**[https://github.com/furtabs/lootbag-patches]的非官方修复版，并非原作者官方发布版本，用于修复原版存在的崩溃问题。
+本模组是 **LootBag Patches**[https://github.com/furtabs/lootbag-patches] 的非官方修复版，并非原作者官方发布版本，用于修复原版存在的崩溃问题。
 
 使用本分支遇到 Bug，请在本仓库反馈，不要前往原项目仓库提交问题打扰原作者。
 
